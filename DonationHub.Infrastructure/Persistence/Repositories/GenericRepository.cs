@@ -9,6 +9,7 @@ namespace DonationHub.Infrastructure.Persistence.Repositories;
 public class GenericRepository<T> : IGenericRepository<T>
     where T : class
 {
+    //do we need to add cancalion token 
     private readonly DbSet<T> _dbSet;
 
     public GenericRepository(AppDbContext context)
@@ -16,20 +17,20 @@ public class GenericRepository<T> : IGenericRepository<T>
         _dbSet = context.Set<T>();
     }
 
-    public async Task<T?> GetByIdAsync(Guid id)
+    public async Task<T?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        return await _dbSet.FindAsync(id);
+        return await _dbSet.FindAsync(id, cancellationToken);
     }
 
     public async Task<T?> FirstOrDefaultAsync(
-        Expression<Func<T, bool>> predicate)
+        Expression<Func<T, bool>> predicate, CancellationToken cancellationToken)
     {
-        return await _dbSet.FirstOrDefaultAsync(predicate);
+        return await _dbSet.FirstOrDefaultAsync(predicate, cancellationToken);
     }
 
-    public async Task AddAsync(T entity)
+    public async Task AddAsync(T entity, CancellationToken cancellationToken)
     {
-        await _dbSet.AddAsync(entity);
+        await _dbSet.AddAsync(entity, cancellationToken );
     }
 
     public void Update(T entity)
@@ -42,13 +43,21 @@ public class GenericRepository<T> : IGenericRepository<T>
         _dbSet.Remove(entity);
     }
 
-    public async Task<bool> AnyAsync(Expression<Func<T, bool>> predicate)
+    public async Task<bool> AnyAsync(Expression<Func<T, bool>> predicate, CancellationToken cancellationToken)
     {
-        return await _dbSet.AnyAsync(predicate);
+        return await _dbSet.AnyAsync(predicate, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<T>> GetAllAsync()
+    public async Task<IReadOnlyList<T>> GetAllAsync(CancellationToken cancellationToken)
     {
-        return await _dbSet.AsNoTracking().ToListAsync();
+        return await _dbSet.AsNoTracking().ToListAsync(cancellationToken);
     }
+
+    public void SetOriginalValue<TProperty>(T entity,Expression<Func<T, TProperty>> property,TProperty value)
+    {
+        _dbSet.Entry(entity)
+            .Property(property)
+            .OriginalValue = value;
+    }
+
 }

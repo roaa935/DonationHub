@@ -6,8 +6,9 @@ namespace DonationHub.Application.Persistence
 {
     public interface IUnitOfWork
     {
-        Task<int> CompleteAsync();
-        Task ExecuteInTransactionAsync(Func<Task> operation);
+        //add ct 
+        Task<int> CompleteAsync(CancellationToken cancellationToken);
+        Task ExecuteInTransactionAsync(Func<CancellationToken,Task> operation, CancellationToken cancellationToken);
 
     }
 }

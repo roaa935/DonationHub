@@ -1,7 +1,7 @@
 ﻿
 using System.Security.Cryptography;
 using System.Text;
-using DonationHub.Application.Authentication;
+using DonationHub.Application.Features.Authentication;
 
 namespace DonationHub.Infrastructure.Authentication;
 

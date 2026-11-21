@@ -1,96 +1,96 @@
 ﻿
-using System.Security.Claims;
-using DonationHub.Application.Authentication;
+using DonationHub.Application.Features.Authentication.GetCurrentUser;
+using DonationHub.Application.Features.Authentication.Login;
+using DonationHub.Application.Features.Authentication.Logout;
+using DonationHub.Application.Features.Authentication.Register;
+using DonationHub.Application.Features.Authentication.TokenRefresh;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace DonationHub.Api.Controllers.AuthControllers;
 
 [ApiController]
-[Route("api/v1/auth")]
+[Route("api/v2/auth")]
 public class AuthController : ControllerBase
 {
-    private readonly IAuthService _authService;
+    private readonly ISender _sender;
 
-    public AuthController(IAuthService authService)
+    public AuthController(ISender sender)
     {
-        _authService = authService;
+        _sender = sender;
     }
 
     [AllowAnonymous]
     [HttpPost("register")]
-    public async Task<IActionResult> Register(RegisterRequest request)
+    public async Task<IActionResult> Register(RegisterRequest request , CancellationToken cancellationToken)
     {
-        try
-        {
-            return Ok(await _authService.RegisterAsync(request));
-        }
-        catch (AuthException ex)
-        {
-            return StatusCode(ex.StatusCode, new { code = ex.Code });
-        }
+        var result = await _sender.Send(new RegisterCommand(request), cancellationToken);
+        return ToActionResult(result);
     }
 
     [AllowAnonymous]
     [HttpPost("login")]
-    public async Task<IActionResult> Login(LoginRequest request)
+    public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
     {
-        try
-        {
-            return Ok(await _authService.LoginAsync(request));
-        }
-        catch (AuthException ex)
-        {
-            return StatusCode(ex.StatusCode, new { code = ex.Code });
-        }
+        var result = await _sender.Send(new LoginCommand(request), cancellationToken);
+        return ToActionResult(result);
     }
 
     [Authorize]
     [HttpGet("me")]
-    public async Task<IActionResult> Me()
+    public async Task<IActionResult> Me(CancellationToken cancellationToken)
     {
         var userId = User.FindFirstValue("UserId");
 
         if (!Guid.TryParse(userId, out var id))
             return Unauthorized();
 
-        return Ok(await _authService.GetMeAsync(id));
+        var result = await _sender.Send(new GetMeQuery(id), cancellationToken);
+        return ToActionResult(result);
     }
-
 
     [AllowAnonymous]
     [HttpPost("refresh")]
-    public async Task<IActionResult> Refresh(RefreshTokenRequest request)
+    public async Task<IActionResult> Refresh(RefreshTokenRequest request, CancellationToken cancellationToken)
     {
-        try
-        {
-            return Ok(await _authService.RefreshAsync(request));
-        }
-        catch (AuthException ex)
-        {
-            return StatusCode(ex.StatusCode, new { code = ex.Code });
-        }
+        var result = await _sender.Send(new RefreshTokenCommand(request), cancellationToken);
+        return ToActionResult(result);
     }
 
     [Authorize]
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout(LogoutRequest request)
+    public async Task<IActionResult> Logout(LogoutRequest request, CancellationToken cancellationToken)
     {
-        try
-        {
-            var userId = User.FindFirstValue("UserId");
+        var userId = User.FindFirstValue("UserId");
 
-            if (!Guid.TryParse(userId, out var id))
-                return Unauthorized();
+        if (!Guid.TryParse(userId, out var id))
+            return Unauthorized();
 
-            await _authService.LogoutAsync(id, request);
+        var result = await _sender.Send(new LogoutCommand(id, request), cancellationToken);
 
-            return NoContent();
-        }
-        catch (AuthException ex)
-        {
-            return StatusCode(ex.StatusCode, new { code = ex.Code });
-        }
+        if (!result.IsSuccess)
+            return StatusCode(result.Error.StatusCode,
+                new { code = result.Error.Code, message = result.Error.Message });
+
+        return NoContent();
     }
 
+    private IActionResult ToActionResult<T>(
+        DonationHub.Application.Common.Results.Result<T> result)
+    {
+        if (!result.IsSuccess)
+        {
+            return StatusCode(
+                result.Error.StatusCode,
+                new
+                {
+                    code = result.Error.Code,
+                    message = result.Error.Message
+                });
+        }
+
+        return Ok(result.Value);
+    }
 }

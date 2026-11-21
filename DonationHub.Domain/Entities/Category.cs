@@ -5,6 +5,8 @@ namespace DonationHub.Domain.Entities;
 
 public class Category : Entity
 {
+    //will not add it to the create and update 
+    public byte[] RowVersion { get; private set; } = [];
     public string NameAr { get; private set; } = null!;
     public string NameEn { get; private set; } = null!;
 

@@ -7,6 +7,7 @@ namespace DonationHub.Infrastructure.Persistence.Repositories;
 
 public class UnitOfWork : IUnitOfWork
 {
+    //ct 
     private readonly AppDbContext _context;
 
     public UnitOfWork(AppDbContext context)
@@ -14,27 +15,28 @@ public class UnitOfWork : IUnitOfWork
         _context = context;
     }
 
-    public async Task<int> CompleteAsync()
+    public async Task<int> CompleteAsync(CancellationToken cancellationToken)
     {
-        return await _context.SaveChangesAsync();
+        return await _context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task ExecuteInTransactionAsync(Func<Task> operation)
+    public async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> operation, CancellationToken cancellationToken)
     {
         await using var transaction =
-            await _context.Database.BeginTransactionAsync();
+            await _context.Database.BeginTransactionAsync(cancellationToken);
 
         try
         {
-            await operation();
+            await operation(cancellationToken);
 
-            await CompleteAsync();
+            await CompleteAsync(cancellationToken);
 
-            await transaction.CommitAsync();
+            await transaction.CommitAsync(cancellationToken);
         }
         catch
         {
-            await transaction.RollbackAsync();
+            //so if the operation fails beacause of cancellationtoken we rollback rather thean cancelling the rollback operation too
+            await transaction.RollbackAsync(CancellationToken.None);
             throw;
         }
     }

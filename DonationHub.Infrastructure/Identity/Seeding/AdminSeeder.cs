@@ -27,11 +27,11 @@ public class AdminSeeder
         _options = adminOptions.Value;
     }
 
-    public async Task SeedAsync()
+    public async Task SeedAsync(CancellationToken cancellationToken)
     {
         var email = _options.Email.Trim();
 
-        await _unitOfWork.ExecuteInTransactionAsync(async () =>
+        await _unitOfWork.ExecuteInTransactionAsync(async (cancellationToken) =>
         {
             // Find the Identity user by normalized email.
             var identityUser = await _userManager.FindByEmailAsync(email);
@@ -65,7 +65,7 @@ public class AdminSeeder
             }
 
             // Ensure the matching Domain user exists.
-            var domainUser = await _users.GetByIdAsync(identityUser.Id);
+            var domainUser = await _users.GetByIdAsync(identityUser.Id, cancellationToken);
 
             if (domainUser == null)
             {
@@ -77,7 +77,7 @@ public class AdminSeeder
                     identityUser.PreferredLanguage,
                     DateTime.UtcNow);
 
-                await _users.AddAsync(domainUser);
+                await _users.AddAsync(domainUser, cancellationToken);
             }
 
             // Ensure the user has the Admin role.
@@ -97,6 +97,6 @@ public class AdminSeeder
                         $"Failed to assign Admin role: {errors}");
                 }
             }
-        });
+        }, cancellationToken);
     }
 }

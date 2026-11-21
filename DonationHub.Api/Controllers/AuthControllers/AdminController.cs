@@ -1,37 +1,42 @@
 ﻿
-using DonationHub.Application.Authentication;
+using DonationHub.Application.Features.Authentication;
+using DonationHub.Application.Features.Authentication.CreateStaff;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DonationHub.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/admin")]
+[Route("api/v2/admin")]
 [Authorize(Roles = "Admin")]
 public class AdminController : ControllerBase
 {
-    private readonly IAuthService _authService;
+    private readonly ISender _sender;
 
-    public AdminController(IAuthService authService)
+    public AdminController(ISender sender)
     {
-        _authService = authService;
+        _sender = sender;
     }
 
     [HttpPost("staff")]
     public async Task<IActionResult> CreateStaff(
-        CreateStaffRequest request)
+        CreateStaffRequest request,
+        CancellationToken cancellationToken)
     {
-        try
-        {
-            var result = await _authService.CreateStaffAsync(request);
+        var result = await _sender.Send(new CreateStaffCommand(request), cancellationToken);
 
-            return Ok(result);
-        }
-        catch (AuthException ex)
+        if (!result.IsSuccess)
         {
             return StatusCode(
-                ex.StatusCode,
-                new { code = ex.Code });
+                result.Error.StatusCode,
+                new
+                {
+                    code = result.Error.Code,
+                    message = result.Error.Message
+                });
         }
+
+        return Ok(result.Value);
     }
 }

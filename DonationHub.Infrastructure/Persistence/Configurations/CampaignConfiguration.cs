@@ -76,6 +76,7 @@ public class CampaignConfiguration
         builder.HasIndex(x => x.Status);
 
         builder.HasIndex(x => x.IsDeleted);
+        // optimstic control
         builder.Property(x => x.RowVersion).IsRowVersion();
         // Inherited properties from Entity
         builder.Property(x => x.CreatedAt)
@@ -85,5 +86,7 @@ public class CampaignConfiguration
         builder.Property(x => x.UpdatedAt)
             .HasColumnType("datetime2");
         builder.HasQueryFilter(x => !x.IsDeleted);
+        
+        
     }
 }

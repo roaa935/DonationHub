@@ -1,8 +1,10 @@
-﻿using FluentValidation;
+﻿using DonationHub.Application.Common.Behaviors;
+using DonationHub.Application.Features.Authentication;
+using FluentValidation;
+using MediatR;
 using Microsoft.Extensions.DependencyInjection;
-using System;
-using System.Collections.Generic;
-using System.Text;
+
+using System.Reflection;
 
 namespace DonationHub.Application
 {
@@ -11,9 +13,14 @@ namespace DonationHub.Application
         public static IServiceCollection AddApplicationServices(this IServiceCollection services)
         {
             // Register application services here.
-            var assembly = typeof(DependencyInjection).Assembly;
+            var assembly = Assembly.GetExecutingAssembly();
+            services.AddSingleton<TimeProvider>(TimeProvider.System);
             services.AddMediatR(config => config.RegisterServicesFromAssembly(assembly));
             services.AddValidatorsFromAssembly(assembly);
+            services.AddScoped<AuthSessionIssuer>();
+            services.AddTransient(
+                typeof(IPipelineBehavior<,>),
+                typeof(ValidationBehavior<,>));
             return services;
         }
     }

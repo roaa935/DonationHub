@@ -1,21 +1,32 @@
-using DonationHub.Api;
+using DonationHub.Api.Common.Errors;
+using DonationHub.Application;
 using DonationHub.Application.Options;
-using Scalar.AspNetCore;
 using DonationHub.Infrastructure;
 using DonationHub.Infrastructure.Identity.Seeding;
 using DonationHub.Infrastructure.Seeding;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Scalar.AspNetCore;
 using System.Security.Claims;
 using System.Text;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// 1. Error handling services
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
-builder.Services.AddControllers();
+// 2. Application services
+builder.Services.AddApplicationServices();
+
+// 3. Infrastructure services
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
+// 4. Controllers and API documentation
+builder.Services.AddControllers();
+builder.Services.AddOpenApi();
 
+// 5. JWT configuration
 builder.Services.AddOptions<JwtOptions>()
     .BindConfiguration("Jwt")
     .ValidateDataAnnotations()
@@ -52,6 +63,7 @@ builder.Services
 
 builder.Services.AddAuthorization();
 
+// 6. Other options
 builder.Services.AddOptions<SeedAdminOptions>()
     .BindConfiguration("SeedAdmin")
     .ValidateDataAnnotations()
@@ -62,40 +74,39 @@ builder.Services.AddOptions<DonationOptions>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
-
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
-builder.Services.AddOpenApi();
+// Build application
 var app = builder.Build();
+
+// 7. Development tools
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
-//seed roles on application startup
-using (var scope = app.Services.CreateScope())
-{
-    var rolesSeeder = scope.ServiceProvider
-        .GetRequiredService<RolesSeeder>();
 
-    await rolesSeeder.SeedAsync();
-    var adminSeeder = scope.ServiceProvider
-        .GetRequiredService<AdminSeeder>();
-
-    await adminSeeder.SeedAsync();
-}
-
-
-// Configure the HTTP request pipeline.
-
+// 8. Middleware pipeline
+app.UseExceptionHandler();
 
 app.UseHttpsRedirection();
 
 app.UseAuthentication();
 app.UseAuthorization();
 
+// 9. Seed database
+using (var scope = app.Services.CreateScope())
+{
+    var rolesSeeder = scope.ServiceProvider
+        .GetRequiredService<RolesSeeder>();
+
+    await rolesSeeder.SeedAsync();
+
+    var adminSeeder = scope.ServiceProvider
+        .GetRequiredService<AdminSeeder>();
+
+    await adminSeeder.SeedAsync(cancellationToken: default);
+}
+
+// 10. Endpoints
 app.MapControllers();
 
 app.Run();
-
-

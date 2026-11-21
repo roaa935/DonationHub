@@ -1,5 +1,11 @@
-﻿
+﻿using DonationHub.Application.Common.Results;
 using DonationHub.Application.Features.Categories;
+using DonationHub.Application.Features.Categories.CreateCategory;
+using DonationHub.Application.Features.Categories.DeleteCategory;
+using DonationHub.Application.Features.Categories.GetAllCategories;
+using DonationHub.Application.Features.Categories.GetCategoryById;
+using DonationHub.Application.Features.Categories.UpdateCategory;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,82 +15,102 @@ namespace DonationHub.Api.Controllers;
 [Route("api/v1/categories")]
 public class CategoriesController : ControllerBase
 {
-    private readonly ICategoryService _categoryService;
+    private readonly ISender _mediator;
 
-    public CategoriesController(ICategoryService categoryService)
+    public CategoriesController(ISender mediator)
     {
-        _categoryService = categoryService;
+        _mediator = mediator;
     }
 
     [AllowAnonymous]
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll(CancellationToken ct)
     {
-        return Ok(await _categoryService.GetAllAsync());
+        var result = await _mediator.Send(new GetAllCategoriesQuery(),ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : ToProblem(result.Error);
     }
 
     [AllowAnonymous]
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetById(Guid id)
+    public async Task<IActionResult> GetById(Guid id,CancellationToken ct)
     {
-        try
-        {
-            return Ok(await _categoryService.GetByIdAsync(id));
-        }
-        catch (CategoryException ex)
-        {
-            return StatusCode(ex.StatusCode, new { code = ex.Code });
-        }
+        var result = await _mediator.Send(new GetCategoryByIdQuery(id),ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : ToProblem(result.Error);
     }
 
     [Authorize(Roles = "Admin")]
     [HttpPost]
-    public async Task<IActionResult> Create(CreateCategoryRequest request)
+    public async Task<IActionResult> Create(CreateCategoryRequest request,CancellationToken ct)
     {
-        try
-        {
-            var result = await _categoryService.CreateAsync(request);
+        var command = new CreateCategoryCommand(
+            request.NameAr,
+            request.NameEn,
+            request.DescriptionAr,
+            request.DescriptionEn);
 
-            return CreatedAtAction(
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess
+            ? CreatedAtAction(
                 nameof(GetById),
-                new { id = result.Id },
-                result);
-        }
-        catch (CategoryException ex)
-        {
-            return StatusCode(ex.StatusCode, new { code = ex.Code });
-        }
+                new { id = result.Value!.Id },
+                result.Value)
+            : ToProblem(result.Error);
     }
 
     [Authorize(Roles = "Admin")]
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(
         Guid id,
-        UpdateCategoryRequest request)
+        UpdateCategoryRequest request,
+        CancellationToken ct    )
     {
-        try
-        {
-            return Ok(await _categoryService.UpdateAsync(id, request));
-        }
-        catch (CategoryException ex)
-        {
-            return StatusCode(ex.StatusCode, new { code = ex.Code });
-        }
+        var command = new UpdateCategoryCommand(
+            id,
+            request.NameAr,
+            request.NameEn,
+            request.DescriptionAr,
+            request.DescriptionEn,
+            request.RowVersion);
+
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : ToProblem(result.Error);
     }
 
     [Authorize(Roles = "Admin")]
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id)
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
-        try
-        {
-            await _categoryService.DeleteAsync(id);
+        var result = await _mediator.Send(new DeleteCategoryCommand(id), ct);
 
-            return NoContent();
-        }
-        catch (CategoryException ex)
+        return result.IsSuccess
+            ? NoContent()
+            : ToProblem(result.Error);
+    }
+
+    private ObjectResult ToProblem(Error error)
+    {
+        var problem = new ProblemDetails
         {
-            return StatusCode(ex.StatusCode, new { code = ex.Code });
-        }
+            Status = error.StatusCode,
+            Title = error.Code,
+            Detail = error.Message
+        };
+
+        problem.Extensions["code"] = error.Code;
+
+        return new ObjectResult(problem)
+        {
+            StatusCode = error.StatusCode
+        };
     }
 }

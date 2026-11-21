@@ -1,4 +1,5 @@
-﻿using DonationHub.Application.Authentication;
+﻿using DonationHub.Application.Abstractions.Identity;
+using DonationHub.Application.Features.Authentication;
 using DonationHub.Application.Features.Categories;
 using DonationHub.Application.Persistence;
 using DonationHub.Infrastructure.Authentication;
@@ -7,10 +8,13 @@ using DonationHub.Infrastructure.Identity.Seeding;
 using DonationHub.Infrastructure.Persistence;
 using DonationHub.Infrastructure.Persistence.Repositories;
 using DonationHub.Infrastructure.Seeding;
+using FluentValidation;
+using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using System.Reflection;
 
 namespace DonationHub.Infrastructure
 {
@@ -44,12 +48,18 @@ namespace DonationHub.Infrastructure
             services.AddScoped<IUnitOfWork, UnitOfWork>();
             services.AddScoped<RolesSeeder>();
             services.AddScoped<AdminSeeder>();
-            services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IRefreshTokenService, RefreshTokenService>();
-            services.AddScoped<ICategoryService, CategoryService>();
+            services.AddScoped<IIdentityService, IdentityService>();
             var assembly = typeof(DependencyInjection).Assembly;
+            services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
 
-            
+
+            assembly = Assembly.GetExecutingAssembly();
+
+            services.AddMediatR(configuration => configuration.RegisterServicesFromAssembly(assembly));
+
+            services.AddValidatorsFromAssembly(assembly);
+
             return services;
         }
     }

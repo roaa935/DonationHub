@@ -1,7 +1,7 @@
 ﻿using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using DonationHub.Application.Authentication;
+using DonationHub.Application.Features.Authentication;
 using DonationHub.Application.Options;
 using DonationHub.Domain.Entities;
 using Microsoft.Extensions.Options;

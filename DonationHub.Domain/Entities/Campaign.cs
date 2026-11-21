@@ -6,6 +6,7 @@ namespace DonationHub.Domain.Entities;
 
 public class Campaign : Entity , ISoftDeletable
 {
+    
     public string TitleAr { get; private set; } = null!;
     public string TitleEn { get; private set; } = null!;
     public string DescriptionAr { get; private set; } = null!;
@@ -120,12 +121,16 @@ public class Campaign : Entity , ISoftDeletable
         UpdateTimestamp(nowUtc);
     }
 
-    public void UpdateDetails(
-        string titleAr,
-        string titleEn,
-        string descriptionAr,
-        string descriptionEn,
-        DateTime nowUtc)
+    public void Update(
+    string titleAr,
+    string titleEn,
+    string descriptionAr,
+    string descriptionEn,
+    Money goalAmount,
+    DateTime endDate,
+    Guid categoryId,
+    string? bannerFileName,
+    DateTime nowUtc)
     {
         EnsureNotFinal();
 
@@ -134,12 +139,39 @@ public class Campaign : Entity , ISoftDeletable
         ValidateText(descriptionAr, nameof(descriptionAr));
         ValidateText(descriptionEn, nameof(descriptionEn));
 
-        TitleAr = titleAr;
-        TitleEn = titleEn;
-        DescriptionAr = descriptionAr;
-        DescriptionEn = descriptionEn;
+        if (endDate <= nowUtc)
+            throw new ArgumentException(
+                "Campaign end date must be in the future.");
+
+        if (goalAmount.Amount <= 0)
+            throw new ArgumentException(
+                "Goal amount must be positive.");
+
+        if (goalAmount.Currency != GoalAmount.Currency)
+            throw new InvalidOperationException(
+                "Campaign currency cannot be changed.");
+
+        if (goalAmount.Amount < RaisedAmount.Amount)
+            throw new InvalidOperationException(
+                "Goal cannot be lower than the raised amount.");
+
+        if (categoryId == Guid.Empty)
+            throw new ArgumentException("Invalid category ID.");
+
+        TitleAr = titleAr.Trim();
+        TitleEn = titleEn.Trim();
+        DescriptionAr = descriptionAr.Trim();
+        DescriptionEn = descriptionEn.Trim();
+
+        GoalAmount = goalAmount;
+        EndDate = endDate;
+        CategoryId = categoryId;
+        BannerFileName = bannerFileName;
+
         UpdateTimestamp(nowUtc);
 
+        if (RaisedAmount.Amount >= GoalAmount.Amount)
+            MarkCompleted(nowUtc);
     }
 
     public void EnsureCanAcceptDonation(DateTime nowUtc)
@@ -222,7 +254,8 @@ public class Campaign : Entity , ISoftDeletable
         if (!IsDeleted)
             throw new InvalidOperationException("Campaign is not deleted.");
 
-        IsDeleted = true;
-        DeletedAt = default;
+        IsDeleted = false;
+        DeletedAt = null;
+        UpdateTimestamp(DateTime.UtcNow);
     }
 }

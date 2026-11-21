@@ -29,4 +29,7 @@ public class UpdateCategoryRequest
 
     public string? DescriptionAr { get; set; }
     public string? DescriptionEn { get; set; }
+    //Optimistic Concurrency Control
+    [Required]
+    public byte[] RowVersion { get; set; } = null!;
 }

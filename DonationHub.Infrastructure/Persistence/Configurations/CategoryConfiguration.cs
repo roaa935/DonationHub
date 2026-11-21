@@ -49,5 +49,8 @@ public class CategoryConfiguration: IEntityTypeConfiguration<Category>
 
         // Index
         builder.HasIndex(x => x.NameEn);
+        //optimstic control 
+        builder.Property(c => c.RowVersion)
+            .IsRowVersion();
     }
 }
