@@ -1,14 +1,17 @@
 ﻿
+using Asp.Versioning;
 using DonationHub.Application.Features.Authentication;
 using DonationHub.Application.Features.Authentication.CreateStaff;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace DonationHub.Api.Controllers;
 
 [ApiController]
-[Route("api/v2/admin")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/auth")]
 [Authorize(Roles = "Admin")]
 public class AdminController : ControllerBase
 {

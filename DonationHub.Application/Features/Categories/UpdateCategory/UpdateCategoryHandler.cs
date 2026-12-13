@@ -3,6 +3,7 @@ using DonationHub.Application.Persistence;
 using DonationHub.Domain.Entities;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using DonationHub.Application.Common.Caching;
 
 namespace DonationHub.Application.Features.Categories.UpdateCategory;
 
@@ -13,17 +14,19 @@ public class UpdateCategoryHandler
     private readonly IAppDbContext _context;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
-
+    private readonly ICacheService _cacheService;
     public UpdateCategoryHandler(
         IGenericRepository<Category> categoryRepository,
         IAppDbContext context,
         IUnitOfWork unitOfWork,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        ICacheService cacheService)
     {
         _categoryRepository = categoryRepository;
         _context = context;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
+        _cacheService = cacheService;
     }
 
     public async Task<Result<UpdateCategoryResponse>> Handle(
@@ -67,7 +70,8 @@ public class UpdateCategoryHandler
         {
             return Result<UpdateCategoryResponse>.Failure(CategoryErrors.ConcurrencyConflict);
         }
-        
+        await _cacheService.RemoveByTagAsync("categories:list",cancellationToken);
+
 
         var response = new UpdateCategoryResponse(
             category.Id,

@@ -1,17 +1,24 @@
-﻿using System.Diagnostics;
+﻿
+using System.Diagnostics;
+using DonationHub.Application.Common.Localization;
+using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
 
 namespace DonationHub.Api.Common.Errors;
 
 public class GlobalExceptionHandler : IExceptionHandler
 {
     private readonly ILogger<GlobalExceptionHandler> _logger;
+    private readonly IStringLocalizer<SharedResource> _localizer;
 
     public GlobalExceptionHandler(
-        ILogger<GlobalExceptionHandler> logger)
+        ILogger<GlobalExceptionHandler> logger,
+        IStringLocalizer<SharedResource> localizer)
     {
         _logger = logger;
+        _localizer = localizer;
     }
 
     public async ValueTask<bool> TryHandleAsync(
@@ -22,30 +29,73 @@ public class GlobalExceptionHandler : IExceptionHandler
         var traceId =
             Activity.Current?.Id ?? httpContext.TraceIdentifier;
 
-        // Log the full exception, including stack trace.
+        if (exception is ValidationException validationException)
+        {
+            _logger.LogInformation(
+                "Validation failed. TraceId: {TraceId}",
+                traceId);
+
+            var errors = validationException.Errors
+                .GroupBy(error => error.PropertyName)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group
+                        .Select(error => error.ErrorMessage)
+                        .Distinct()
+                        .ToArray());
+
+            var problem = new ValidationProblemDetails(errors)
+            {
+                Type = "https://httpstatuses.io/400",
+                Title = _localizer["Validation.Failed"].Value,
+                Detail = _localizer["Validation.Failed"].Value,
+                Status = StatusCodes.Status400BadRequest,
+                Instance = httpContext.Request.Path
+            };
+
+            problem.Extensions["code"] = "Validation.Failed";
+            problem.Extensions["traceId"] = traceId;
+
+            httpContext.Response.StatusCode =
+                StatusCodes.Status400BadRequest;
+
+            httpContext.Response.ContentType =
+                "application/problem+json";
+
+            await httpContext.Response.WriteAsJsonAsync(
+                problem,
+                cancellationToken);
+
+            return true;
+        }
+
         _logger.LogError(
             exception,
             "An unhandled exception occurred. TraceId: {TraceId}",
             traceId);
 
-        var problem = new ProblemDetails
+        var unexpectedProblem = new ProblemDetails
         {
             Type = "https://httpstatuses.io/500",
-            Title = "Internal Server Error",
+            Title = _localizer["Common.InternalServerError"].Value,
+            Detail = _localizer["Common.UnexpectedError"].Value,
             Status = StatusCodes.Status500InternalServerError,
-            Detail = "An unexpected error occurred. Please try again later.",
             Instance = httpContext.Request.Path
         };
 
-        problem.Extensions["code"] = "System.InternalServerError";
-        problem.Extensions["traceId"] = traceId;
+        unexpectedProblem.Extensions["code"] =
+            "System.InternalServerError";
 
-        httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        unexpectedProblem.Extensions["traceId"] = traceId;
 
-        httpContext.Response.ContentType = "application/problem+json";
+        httpContext.Response.StatusCode =
+            StatusCodes.Status500InternalServerError;
+
+        httpContext.Response.ContentType =
+            "application/problem+json";
 
         await httpContext.Response.WriteAsJsonAsync(
-            problem,
+            unexpectedProblem,
             cancellationToken);
 
         return true;

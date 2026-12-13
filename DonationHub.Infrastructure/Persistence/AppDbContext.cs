@@ -34,5 +34,10 @@ public class AppDbContext : IdentityDbContext<ApplicationIdentityUser,IdentityRo
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(AppDbContext).Assembly
         );
+        modelBuilder.HasSequence<long>(
+            "DonationReceiptSequence",
+            "dbo")
+            .StartsAt(1)
+            .IncrementsBy(1);
     }
 }

@@ -17,5 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="..\DonationHub.Domain\DonationHub.Domain.csproj" />
   </ItemGroup>
-
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
 </Project>

@@ -5,6 +5,7 @@ using DonationHub.Domain.Entities;
 using DonationHub.Domain.ValueObjects;
 using MediatR;
 using Microsoft.Extensions.Options;
+using DonationHub.Application.Common.Caching;
 
 namespace DonationHub.Application.Features.Campaigns.CreateCampaign;
 
@@ -16,18 +17,20 @@ public class CreateCampaignCommandHandler
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
     private readonly DonationOptions _donationOptions;
-
+    private readonly ICacheService _cacheService;
     public CreateCampaignCommandHandler(
         IGenericRepository<Campaign> campaignRepository,
         IGenericRepository<Category> categoryRepository,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider,
+        ICacheService cacheService,
         IOptions<DonationOptions> donationOptions)
     {
         _campaignRepository = campaignRepository;
         _categoryRepository = categoryRepository;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
+        _cacheService = cacheService;
         _donationOptions = donationOptions.Value;
     }
 
@@ -85,7 +88,7 @@ public class CreateCampaignCommandHandler
             cancellationToken);
 
         await _unitOfWork.CompleteAsync(cancellationToken);
-
+        await _cacheService.RemoveByTagAsync("campaigns:list",cancellationToken);
         // 6. Return DTO
         var dto = new CampaignDto(
             campaign.Id,

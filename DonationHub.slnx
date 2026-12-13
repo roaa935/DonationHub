@@ -6,5 +6,6 @@
     <Project Path="DonationHub.Application/DonationHub.Application.csproj" />
     <Project Path="DonationHub.Domain/DonationHub.Domain.csproj" />
     <Project Path="DonationHub.Infrastructure/DonationHub.Infrastructure.csproj" />
+    <Project Path="DonationHub.UnitTests/DonationHub.UnitTests.csproj" Id="285ec779-24cd-469d-b0ce-c57a060c3ae6" />
   </Folder>
 </Solution>

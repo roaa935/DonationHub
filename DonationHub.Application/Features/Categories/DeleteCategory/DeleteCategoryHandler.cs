@@ -3,6 +3,7 @@ using DonationHub.Application.Persistence;
 using DonationHub.Domain.Entities;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using DonationHub.Application.Common.Caching;
 
 namespace DonationHub.Application.Features.Categories.DeleteCategory;
 
@@ -12,15 +13,18 @@ public class DeleteCategoryHandler
     private readonly IGenericRepository<Category> _categoryRepository;
     private readonly IAppDbContext _context;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ICacheService _cacheService;
 
     public DeleteCategoryHandler(
         IGenericRepository<Category> categoryRepository,
         IAppDbContext context,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        ICacheService cacheService)
     {
         _categoryRepository = categoryRepository;
         _context = context;
         _unitOfWork = unitOfWork;
+        _cacheService = cacheService;
     }
 
     public async Task<Result<bool>> Handle(
@@ -44,7 +48,7 @@ public class DeleteCategoryHandler
         _categoryRepository.Remove(category);
 
         await _unitOfWork.CompleteAsync(cancellationToken);
-
+        await _cacheService.RemoveByTagAsync("categories:list",cancellationToken);
         return Result<bool>.Success(true);
     }
 }

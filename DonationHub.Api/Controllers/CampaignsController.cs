@@ -1,21 +1,26 @@
 ﻿
-using System.Security.Claims;
+using Asp.Versioning;
 using DonationHub.Application.Common.Results;
 using DonationHub.Application.Features.Campaigns;
 using DonationHub.Application.Features.Campaigns.CreateCampaign;
-using DonationHub.Application.Features.Campaigns.UpdateCampaign;
 using DonationHub.Application.Features.Campaigns.DeleteCampaign;
+using DonationHub.Application.Features.Campaigns.GetCampaignById;
 using DonationHub.Application.Features.Campaigns.GetCampaigns;
 using DonationHub.Application.Features.Campaigns.GetCampaignSuccessStories;
-using DonationHub.Application.Features.Campaigns.GetCampaignById;
+using DonationHub.Application.Features.Campaigns.GetMyCampaigns;
+using DonationHub.Application.Features.Campaigns.UpdateCampaign;
+using DonationHub.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Security.Claims;
 
 namespace DonationHub.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/campaigns")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/auth")]
 public class CampaignsController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -30,12 +35,26 @@ public class CampaignsController : ControllerBase
     [HttpGet]
     [AllowAnonymous]
     public async Task<IActionResult> GetAll(
-        CancellationToken cancellationToken)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] Guid? categoryId = null,
+        [FromQuery] CampaignStatus? status = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] bool descending = true,
+        CancellationToken cancellationToken = default)
     {
         var language = Request.Headers["Accept-Language"].ToString();
-
+        
         var campaigns = await _mediator.Send(
-            new GetCampaignsQuery(language),
+            new GetCampaignsQuery(Language: language,
+            Page: page,
+            PageSize: pageSize,
+            Search: search,
+            CategoryId: categoryId,
+            Status: status,
+            SortBy: sortBy,
+            Descending: descending),
             cancellationToken);
 
         return Ok(campaigns);
@@ -46,12 +65,59 @@ public class CampaignsController : ControllerBase
     [HttpGet("success-stories")]
     [AllowAnonymous]
     public async Task<IActionResult> GetSuccessStories(
-        CancellationToken cancellationToken)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] Guid? categoryId = null,
+        [FromQuery] CampaignStatus? status = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] bool descending = true,
+        CancellationToken cancellationToken = default)
     {
         var language = Request.Headers["Accept-Language"].ToString();
 
         var campaigns = await _mediator.Send(
-            new GetCampaignSuccessStoriesQuery(language),
+            new GetCampaignSuccessStoriesQuery(Language: language,
+            Page: page,
+            PageSize: pageSize,
+            Search: search,
+            CategoryId: categoryId,
+            Status: status,
+            SortBy: sortBy,
+            Descending: descending),
+            cancellationToken);
+
+        return Ok(campaigns);
+    }
+    // GET: api/v1/campaigns/mine
+    // Campaign Manager only
+    [HttpGet("mine")]
+    [Authorize(Roles = "CampaignManager")]
+    public async Task<IActionResult> GetMyCampaigns(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] Guid? categoryId = null,
+        [FromQuery] CampaignStatus? status = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] bool descending = true,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!Guid.TryParse(userId, out var managerId))
+            return Unauthorized();
+
+        var campaigns = await _mediator.Send(
+            new GetMyCampaignsQuery(
+                ManagerId: managerId,
+                Page: page,
+                PageSize: pageSize,
+                Search: search,
+                CategoryId: categoryId,
+                Status: status,
+                SortBy: sortBy,
+                Descending: descending),
             cancellationToken);
 
         return Ok(campaigns);

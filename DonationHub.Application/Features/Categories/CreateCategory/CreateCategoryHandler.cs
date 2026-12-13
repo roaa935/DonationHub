@@ -3,6 +3,7 @@ using DonationHub.Application.Persistence;
 using DonationHub.Domain.Entities;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using DonationHub.Application.Common.Caching;
 
 namespace DonationHub.Application.Features.Categories.CreateCategory;
 
@@ -13,16 +14,19 @@ public class CreateCategoryHandler
     private readonly IAppDbContext _context;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
+    private readonly ICacheService _cacheService;
     public CreateCategoryHandler(
         IGenericRepository<Category> categoryRepository,
         IAppDbContext context,
         IUnitOfWork unitOfWork,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        ICacheService cacheService)
     {
         _categoryRepository = categoryRepository;
         _context = context;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
+        _cacheService = cacheService;
     }
 
     public async Task<Result<CategoryResponse>> Handle(
@@ -55,7 +59,7 @@ public class CreateCategoryHandler
         //do we add cancellationToken to AddAsync and CompleteAsync?
         await _categoryRepository.AddAsync(category, cancellationToken);
         await _unitOfWork.CompleteAsync(cancellationToken);
-
+        await _cacheService.RemoveByTagAsync("categories:list",cancellationToken);
         var response = new CategoryResponse(
             category.Id,
             category.NameAr,

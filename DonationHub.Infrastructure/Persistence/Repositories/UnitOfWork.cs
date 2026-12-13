@@ -20,24 +20,46 @@ public class UnitOfWork : IUnitOfWork
         return await _context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> operation, CancellationToken cancellationToken)
+    public async Task ExecuteInTransactionAsync(
+     Func<CancellationToken, Task> operation,
+     CancellationToken cancellationToken)
     {
-        await using var transaction =
-            await _context.Database.BeginTransactionAsync(cancellationToken);
+        const int maxAttempts = 3;
 
-        try
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
         {
-            await operation(cancellationToken);
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync(
+                    cancellationToken);
 
-            await CompleteAsync(cancellationToken);
+            try
+            {
+                await operation(cancellationToken);
 
-            await transaction.CommitAsync(cancellationToken);
+                await CompleteAsync(cancellationToken);
+
+                await transaction.CommitAsync(cancellationToken);
+
+                return;
+            }
+            catch (DbUpdateConcurrencyException)
+                when (attempt < maxAttempts)
+            {
+                await transaction.RollbackAsync(
+                    CancellationToken.None);
+
+                _context.ChangeTracker.Clear();
+            }
+            catch
+            {
+                await transaction.RollbackAsync(
+                    CancellationToken.None);
+
+                throw;
+            }
         }
-        catch
-        {
-            //so if the operation fails beacause of cancellationtoken we rollback rather thean cancelling the rollback operation too
-            await transaction.RollbackAsync(CancellationToken.None);
-            throw;
-        }
+
+        throw new InvalidOperationException(
+            "The transaction could not be completed after retries.");
     }
 }

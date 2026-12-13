@@ -21,6 +21,7 @@ namespace DonationHub.Application
             services.AddTransient(
                 typeof(IPipelineBehavior<,>),
                 typeof(ValidationBehavior<,>));
+            //register from task 1
             return services;
         }
     }

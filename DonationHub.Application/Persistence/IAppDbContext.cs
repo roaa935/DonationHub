@@ -11,6 +11,7 @@ namespace DonationHub.Application.Persistence
         DbSet<Category> Categories { get; }
 
         DbSet<Campaign> Campaigns { get; }
+        DbSet<Donation> Donations { get; }
 
         Task<int> SaveChangesAsync( CancellationToken cancellationToken = default);
     }

@@ -235,6 +235,28 @@ public class Campaign : Entity , ISoftDeletable
         DeletedAt = nowUtc;
         UpdateTimestamp(nowUtc);
     }
+    public void RecordConfirmedDonation(
+    Money amount,
+    DateTime nowUtc)
+    {
+        if (amount.Amount <= 0)
+            throw new ArgumentException(
+                "Donation must be positive.");
+
+        if (amount.Currency != RaisedAmount.Currency)
+            throw new InvalidOperationException(
+                "Donation currency must match campaign currency.");
+
+        RaisedAmount = RaisedAmount.Add(amount);
+
+        UpdateTimestamp(nowUtc);
+
+        if (RaisedAmount.Amount >= GoalAmount.Amount &&
+            Status == CampaignStatus.Active)
+        {
+            MarkCompleted(nowUtc);
+        }
+    }
 
     private void EnsureNotFinal()
     {

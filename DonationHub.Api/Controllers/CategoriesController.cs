@@ -1,4 +1,5 @@
-﻿using DonationHub.Application.Common.Results;
+﻿using Asp.Versioning;
+using DonationHub.Application.Common.Results;
 using DonationHub.Application.Features.Categories;
 using DonationHub.Application.Features.Categories.CreateCategory;
 using DonationHub.Application.Features.Categories.DeleteCategory;
@@ -8,11 +9,13 @@ using DonationHub.Application.Features.Categories.UpdateCategory;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace DonationHub.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/categories")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/auth")]
 public class CategoriesController : ControllerBase
 {
     private readonly ISender _mediator;

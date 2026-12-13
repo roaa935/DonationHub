@@ -1,32 +1,40 @@
-﻿using FluentValidation;
+﻿using DonationHub.Application.Common.Localization;
+using FluentValidation;
+using Microsoft.Extensions.Localization;
 
 namespace DonationHub.Application.Features.Campaigns.CreateCampaign;
 
 public class CreateCampaignCommandValidator
     : AbstractValidator<CreateCampaignCommand>
 {
-    public CreateCampaignCommandValidator()
+    public CreateCampaignCommandValidator(IStringLocalizer<SharedResource> _localizer)
     {
         RuleFor(x => x.TitleAr)
-            .NotEmpty();
+            .NotEmpty()
+    .       WithMessage(_ => _localizer["Validation.Required"].Value);
 
         RuleFor(x => x.TitleEn)
-            .NotEmpty();
+            .NotEmpty()
+            .WithMessage(_ => _localizer["Validation.Required"].Value);
 
         RuleFor(x => x.DescriptionAr)
-            .NotEmpty();
+            .NotEmpty()
+            .WithMessage(_ => _localizer["Validation.Required"].Value);
 
         RuleFor(x => x.DescriptionEn)
-            .NotEmpty();
+            .NotEmpty()
+            .WithMessage(_ => _localizer["Validation.Required"].Value);
 
         RuleFor(x => x.GoalAmount)
             .GreaterThan(0)
-            .WithErrorCode("Validation.Failed");
+            .WithMessage(_ => _localizer["Validation.GreaterThan", 0].Value);
 
         RuleFor(x => x.CategoryId)
-            .NotEmpty();
+            .NotEmpty()
+            .WithMessage(_ => _localizer["Validation.Required"].Value);
 
         RuleFor(x => x.CreatedByUserId)
-            .NotEmpty();
+            .NotEmpty()
+            .WithMessage(_ => _localizer["Validation.Required"].Value);
     }
 }
